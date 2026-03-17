@@ -104,9 +104,11 @@ const POST_TYPE_CONFIG = {
 // Post Card
 const PostCard = ({ post }: { post: Post }) => {
   const type = POST_TYPE_CONFIG[post.type];
+  const router = useRouter();
 
   return (
     <TouchableOpacity
+      onPress={() => router.push("/(details)/post/${post.id")}
       activeOpacity={0.92}
       className="bg-white rounded-2xl p-4 mb-3 border border-stone-100"
     >

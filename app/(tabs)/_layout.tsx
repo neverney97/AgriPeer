@@ -1,12 +1,14 @@
 import { HapticTab } from "@/components/haptic-tab";
 import { Colors } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
-import { Tabs } from "expo-router";
+import { Tabs, useRouter } from "expo-router";
 import { BookOpen, House, PlusCircle, User, Wheat } from "lucide-react-native";
 import React from "react";
+import { TouchableOpacity, View } from "react-native";
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const router = useRouter();
 
   return (
     <Tabs
@@ -39,24 +41,30 @@ export default function TabLayout() {
       <Tabs.Screen
         name="barns"
         options={{
-          title: "barns",
+          title: "Barns",
           tabBarIcon: ({ color, size }) => <Wheat color={color} size={size} />,
         }}
       />
+
+      {/* ── Centre post button — not a real tab screen, just a button ── */}
       <Tabs.Screen
-        name="post"
+        name="create"
         options={{
           title: "",
-          tabBarIcon: ({ color }) => (
-            <PlusCircle
-              color="#2D5A27"
-              size={42}
-              strokeWidth={1.5}
+          tabBarButton: () => (
+            <TouchableOpacity
+              onPress={() => router.push("/(modals)/create-post")}
+              className="items-center justify-center"
               style={{ marginTop: -10 }}
-            />
+            >
+              <View className="w-14 h-14 rounded-full bg-green-800 items-center justify-center shadow-md">
+                <PlusCircle color="#FFFFFF" size={28} strokeWidth={1.5} />
+              </View>
+            </TouchableOpacity>
           ),
         }}
       />
+
       <Tabs.Screen
         name="almanac"
         options={{
