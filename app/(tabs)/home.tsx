@@ -1,5 +1,12 @@
 import { useRouter } from "expo-router";
-import { Bell, Search } from "lucide-react-native";
+import {
+  Bell,
+  Bookmark,
+  ExternalLink,
+  Heart,
+  MessageCircle,
+  Search,
+} from "lucide-react-native";
 import React from "react";
 import {
   ScrollView,
@@ -165,20 +172,24 @@ const PostCard = ({ post }: { post: Post }) => {
       {/* Footer */}
       <View className="flex-row items-center border-t border-stone-100 pt-3 gap-1">
         <TouchableOpacity className="flex-1 items-center">
+          <Heart size={18} color="#A8A29E" />
           <Text className="text-xs text-stone-400 font-medium">
-            👍 {post.upvotes}
+            {post.upvotes}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity className="flex-1 items-center">
+          <MessageCircle size={18} color="#A8A29E" />
           <Text className="text-xs text-stone-400 font-medium">
-            💬 {post.comments}
+            {post.comments}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity className="flex-1 items-center">
-          <Text className="text-xs text-stone-400 font-medium">🔖 Save</Text>
+          <Bookmark size={18} color="#A8A29E" />
+          <Text className="text-xs text-stone-400 font-medium">Save</Text>
         </TouchableOpacity>
         <TouchableOpacity className="flex-1 items-center">
-          <Text className="text-xs text-stone-400 font-medium">↗ Share</Text>
+          <ExternalLink size={18} color="#A8A29E" />
+          <Text className="text-xs text-stone-400 font-medium">Share</Text>
         </TouchableOpacity>
       </View>
     </TouchableOpacity>

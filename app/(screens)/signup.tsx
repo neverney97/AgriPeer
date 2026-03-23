@@ -1,15 +1,16 @@
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StatusBar,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const SignUpScreen = () => {
   const [form, setForm] = useState({
@@ -22,6 +23,7 @@ const SignUpScreen = () => {
 
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const handleSignUp = () => {
     setLoading(true);
@@ -34,6 +36,7 @@ const SignUpScreen = () => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={{ flex: 1, paddingTop: insets.top }}
       className="flex-1 bg-amber-50"
     >
       <StatusBar barStyle="dark-content" />
