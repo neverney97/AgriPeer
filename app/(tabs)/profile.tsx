@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth";
 import { useRouter } from "expo-router";
 import { Settings } from "lucide-react-native";
 import React, { useState } from "react";
@@ -24,6 +25,7 @@ const USER = {
 const ProfileScreen = () => {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<string>("Posts");
+  const { signOut } = useAuth();
 
   return (
     <SafeAreaView className="flex-1 bg-amber-50">
@@ -34,7 +36,13 @@ const ProfileScreen = () => {
       >
         {/* Top section */}
         <View className="bg-white px-6 pt-6 border-b border-stone-200">
-          <TouchableOpacity className="self-end mb-4">
+          <TouchableOpacity
+            className="self-end mb-4"
+            onPress={async () => {
+              await signOut();
+              router.replace("/(screens)/login");
+            }}
+          >
             <Settings size={22} color="#57534E" />
           </TouchableOpacity>
 

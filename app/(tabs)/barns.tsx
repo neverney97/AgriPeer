@@ -1,5 +1,6 @@
+import { fetchBarns } from "@/lib/api";
 import { Search, Users } from "lucide-react-native";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   FlatList,
   ScrollView,
@@ -157,24 +158,26 @@ const formatCount = (n: number): string =>
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 export default function BarnsScreen(): React.JSX.Element {
-  const [search, setSearch] = useState<string>("");
-  const [activeCategory, setActiveCategory] = useState<string>("All");
-  const [barns, setBarns] = useState<Barn[]>(BARNS);
+  const [barns, setBarns] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
 
-  // Filter barns by search text and active category
-  const filtered = barns.filter((b) => {
-    const matchesSearch = b.name.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory =
-      activeCategory === "All" || b.category === activeCategory;
-    return matchesSearch && matchesCategory;
-  });
+  useEffect(() => {
+    loadBarns();
+  }, []);
+
+  const loadBarns = async () => {
+    try {
+      setLoading(true);
+      const data = await fetchBarns();
+      setBarns(data ?? []);
+    } catch (error) {
+      console.log("Error loading barns:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Toggle join/leave a barn
-  const toggleJoin = (id: string) => {
-    setBarns((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, joined: !b.joined } : b)),
-    );
-  };
 
   return (
     <SafeAreaView className="flex-1 bg-amber-50">

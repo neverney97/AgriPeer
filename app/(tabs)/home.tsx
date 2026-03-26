@@ -1,3 +1,5 @@
+import { fetchMyBarns, fetchPosts } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useRouter } from "expo-router";
 import {
   Bell,
@@ -7,7 +9,7 @@ import {
   MessageCircle,
   Search,
 } from "lucide-react-native";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   ScrollView,
   StatusBar,
@@ -30,92 +32,34 @@ type Post = {
   comments: number;
 };
 
-// Sample data
-// TODO: replace will real API data later
-const SAMPLE_POSTS: Post[] = [
-  {
-    id: "1",
-    author: "Kodzo Mensah",
-    isExpert: true,
-    timeAgo: "2h ago",
-    subgroup: "Cocoa Farmers",
-    type: "troubleshoot",
-    content:
-      "My cocoa pods are showing yellow streaks and early dropping. This started 3 weeks after the first rains. Has anyone seen this before?",
-    upvotes: 24,
-    comments: 11,
-  },
-  {
-    id: "2",
-    author: "Kwami Agbozo",
-    isExpert: false,
-    timeAgo: "5h ago",
-    subgroup: "Maize Growers",
-    type: "tip",
-    content:
-      "Pro tip for the major rainy season: Apply NPK fertilizer in split doses - first at planting, second at 6 weeks. Significantly improved my yield last season at Brong-Ahafo",
-    upvotes: 47,
-    comments: 8,
-  },
-  {
-    id: "3",
-    author: "Dr. Kwaku",
-    isExpert: true,
-    timeAgo: "1d ago",
-    subgroup: "Cassava",
-    type: "question",
-    content:
-      "Research question: What traditional methods do you use for cassava mosaic virus prevention? Documenting indigenous knowledge acress regions.",
-    upvotes: 63,
-    comments: 29,
-  },
-  {
-    id: "4",
-    author: "Ami",
-    isExpert: false,
-    timeAgo: "2d ago",
-    subgroup: "Poultry",
-    type: "forSale",
-    content:
-      "50 bags of quality maize available for sale at Akosombo. Good for poultry feed. Contact me directly. Price negotiable for bulk buyers.",
-    upvotes: 12,
-    comments: 5,
-  },
-];
-
-// Post type config
-// Maps post type to labell, text color and background color
-const POST_TYPE_CONFIG = {
-  troubleshoot: {
-    label: "🔴 Troubleshoot",
-    color: "text-red-600",
-    bg: "bg-red-50",
-  },
-  tip: {
-    label: "🟢 Tip",
-    color: "text-green-600",
-    bg: "bg-green-50",
-  },
-  question: {
-    label: "🔵 Question",
-    color: "text-blue-600",
-    bg: "bg-blue-50",
-  },
-  forSale: {
-    label: "🟡 For Sale",
-    color: "text-yellow-600",
-    bg: "bg-yellow-50",
-  },
-};
-
 // Post Card
-const PostCard = ({ post }: { post: Post }) => {
-  const type = POST_TYPE_CONFIG[post.type];
+const PostCard = ({ post, onPress }: { post: Post; onPress: () => void }) => {
   const router = useRouter();
+  // Post type config
+  const POST_TYPE_CONFIG = {
+    troubleshoot: {
+      label: "🔴 Troubleshoot",
+      color: "text-red-600",
+      bg: "bg-red-50",
+    },
+    tip: { label: "🟢 Tip", color: "text-green-600", bg: "bg-green-50" },
+    question: {
+      label: "🔵 Question",
+      color: "text-blue-600",
+      bg: "bg-blue-50",
+    },
+    forSale: {
+      label: "🟡 For Sale",
+      color: "text-yellow-600",
+      bg: "bg-yellow-50",
+    },
+  };
+
+  const type = POST_TYPE_CONFIG[post.type] ?? POST_TYPE_CONFIG.question;
 
   return (
     <TouchableOpacity
-      onPress={() => router.push("/(details)/post/${post.id")}
+      onPress={onPress}
       activeOpacity={0.92}
       className="bg-white rounded-2xl p-4 mb-3 border border-stone-100"
     >
@@ -199,6 +143,31 @@ const PostCard = ({ post }: { post: Post }) => {
 const Home = () => {
   const router = useRouter();
 
+  const { user } = useAuth();
+  const [posts, setPosts] = useState<any[]>([]);
+  const [myBarns, setMyBarns] = useState<any[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState<boolean>(true);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      setLoadingPosts(true);
+      const [postsData, barnsData] = await Promise.all([
+        fetchPosts(),
+        fetchMyBarns(),
+      ]);
+      setPosts(postsData ?? []);
+      setMyBarns(barnsData ?? []);
+    } catch (error) {
+      console.log("Error loading home data:", error);
+    } finally {
+      setLoadingPosts(false);
+    }
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-amber-50">
       <StatusBar barStyle="dark-content" />
@@ -279,34 +248,35 @@ const Home = () => {
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View className="flex-row gap-3 pr-6">
-                {[
-                  { label: "Cocoa", icon: "🍫", unread: 3 },
-                  { label: "Maize", icon: "🌾", unread: 0 },
-                  { label: "Cassava", icon: "🍠", unread: 1 },
-                  { label: "Poultry", icon: "🐔", unread: 0 },
-                  { label: "Yam", icon: "🍆", unread: 2 },
-                  { label: "More", icon: "➕", unread: 0 },
-                ].map((barn) => (
+                {myBarns.length > 0 ? (
+                  myBarns.map((barn: any) => (
+                    <TouchableOpacity
+                      key={barn.id}
+                      activeOpacity={0.8}
+                      className="items-center gap-1"
+                      onPress={() => router.push(`/(details)/barn/${barn.id}`)}
+                    >
+                      <View className="w-14 h-14 rounded-full bg-white border border-stone-200 items-center justify-center">
+                        <Text style={{ fontSize: 24 }}>{barn.icon}</Text>
+                      </View>
+                      <Text className="text-xs text-stone-600 font-medium">
+                        {barn.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))
+                ) : (
                   <TouchableOpacity
-                    key={barn.label}
-                    activeOpacity={0.8}
                     className="items-center gap-1"
+                    onPress={() => router.push("/(tabs)/barns")}
                   >
-                    <View className="w-14 h-14 rounded-full bg-white border border-stone-200 items-center justify-center">
-                      <Text style={{ fontSize: 24 }}>{barn.icon}</Text>
-                      {barn.unread > 0 && (
-                        <View className="absolute top-0 right-0 w-5 h-5 rounded-full bg-red-500 border-2 border-amber-50 items-center justify-center">
-                          <Text className="text-white text-xs font-bold">
-                            {barn.unread}
-                          </Text>
-                        </View>
-                      )}
+                    <View className="w-14 h-14 rounded-full bg-white border border-dashed border-stone-300 items-center justify-center">
+                      <Text style={{ fontSize: 24 }}>➕</Text>
                     </View>
                     <Text className="text-xs text-stone-600 font-medium">
-                      {barn.label}
+                      Join Barns
                     </Text>
                   </TouchableOpacity>
-                ))}
+                )}
               </View>
             </ScrollView>
           </View>
@@ -337,9 +307,57 @@ const Home = () => {
             </View>
 
             {/* Post cards */}
-            {SAMPLE_POSTS.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
+            {loadingPosts ? (
+              // ── Skeleton loaders ──
+              [1, 2, 3].map((i) => (
+                <View
+                  key={i}
+                  className="bg-white rounded-2xl p-4 mb-3 border border-stone-100"
+                >
+                  <View className="flex-row gap-3 mb-3">
+                    <View className="w-10 h-10 rounded-full bg-stone-200" />
+                    <View className="flex-1 gap-2">
+                      <View className="w-32 h-4 rounded-full bg-stone-200" />
+                      <View className="w-24 h-3 rounded-full bg-stone-100" />
+                    </View>
+                  </View>
+                  <View className="gap-2">
+                    <View className="w-full h-4 rounded-full bg-stone-100" />
+                    <View className="w-4/5 h-4 rounded-full bg-stone-100" />
+                    <View className="w-3/5 h-4 rounded-full bg-stone-100" />
+                  </View>
+                </View>
+              ))
+            ) : posts.length > 0 ? (
+              posts.map((post: any) => (
+                <PostCard
+                  key={post.id}
+                  post={{
+                    id: post.id,
+                    author: post.author?.name ?? "Unknown",
+                    isExpert: post.author?.is_verified ?? false,
+                    timeAgo: new Date(post.created_at).toLocaleDateString(),
+                    subgroup: post.barn?.name ?? "",
+                    type: post.type,
+                    content: post.content,
+                    upvotes: post.upvote_count,
+                    comments: post.comment_count,
+                  }}
+                  onPress={() => router.push(`/(details)/post/${post.id}`)}
+                />
+              ))
+            ) : (
+              // ── Empty state ──
+              <View className="items-center py-16">
+                <Text style={{ fontSize: 52 }}>🌾</Text>
+                <Text className="text-lg font-bold text-stone-500 mt-4 mb-2">
+                  No posts yet
+                </Text>
+                <Text className="text-base text-stone-400 text-center">
+                  Join some barns and be the first to post!
+                </Text>
+              </View>
+            )}
           </View>
         </View>
       </ScrollView>

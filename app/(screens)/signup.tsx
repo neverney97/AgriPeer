@@ -1,5 +1,7 @@
+import { signInWithGoogle } from "@/lib/google-auth";
+import { supabase } from "@/lib/supabase";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -21,16 +23,92 @@ const SignUpScreen = () => {
     confirm: "",
   });
 
+  const handleNameChange = useCallback(
+    (v: string) => setForm((p) => ({ ...p, name: v })),
+    [],
+  );
+  const handlePhoneChange = useCallback(
+    (v: string) => setForm((p) => ({ ...p, phone: v })),
+    [],
+  );
+  const handleEmailChange = useCallback(
+    (v: string) => setForm((p) => ({ ...p, email: v })),
+    [],
+  );
+  const handlePasswordChange = useCallback(
+    (v: string) => setForm((p) => ({ ...p, password: v })),
+    [],
+  );
+  const handleConfirmChange = useCallback(
+    (v: string) => setForm((p) => ({ ...p, confirm: v })),
+    [],
+  );
+
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const handleSignUp = () => {
+  const handleSignUp = async () => {
+    // Basic validation
+    if (!form.name || !form.phone) {
+      alert("Please enter your name and phone number");
+      return;
+    }
+    if (form.password !== form.confirm) {
+      alert("Passwords do not match");
+      return;
+    }
+    if (form.password.length < 8) {
+      alert("Password must be at least 8 characters");
+      return;
+    }
+
     setLoading(true);
-    setTimeout(() => {
+
+    try {
+      // Sign up with email or phone
+      const identifier = form.email || `${form.phone}@agripeer.app`;
+
+      const { data, error } = await supabase.auth.signUp({
+        email: identifier,
+        password: form.password,
+        options: {
+          data: {
+            name: form.name,
+            phone: form.phone,
+          },
+        },
+      });
+
+      if (error) {
+        alert(error.message);
+        return;
+      }
+
+      if (data.user) {
+        // Navigate to language selection
+        router.replace("/(screens)/select-language");
+      }
+    } catch (error) {
+      alert("Something went wrong. Please try again.");
+    } finally {
       setLoading(false);
-      router.replace("/(screens)/select-language");
-    }, 1200);
+    }
+  };
+
+  // Google Auth
+  const handleGoogleSignIn = async () => {
+    try {
+      setLoading(true);
+      const data = await signInWithGoogle();
+      if (data?.user) {
+        router.replace("/(screens)/select-language");
+      }
+    } catch (error) {
+      alert("Google sign in failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -88,7 +166,7 @@ const SignUpScreen = () => {
                 placeholder="e.g. John Doe"
                 placeholderTextColor="#A8A29E"
                 value={form.name}
-                onChangeText={(v) => setForm((p) => ({ ...p, name: v }))}
+                onChangeText={handleNameChange}
               />
             </View>
 
@@ -106,7 +184,7 @@ const SignUpScreen = () => {
                   placeholderTextColor="#A8A29E"
                   keyboardType="phone-pad"
                   value={form.phone}
-                  onChangeText={(v) => setForm((p) => ({ ...p, phone: v }))}
+                  onChangeText={handlePhoneChange}
                 />
               </View>
             </View>
@@ -115,7 +193,6 @@ const SignUpScreen = () => {
             <View>
               <Text className="text-sm font-semibold text-stone-600 mb-1.5 tracking-wide">
                 Email{" "}
-                <Text className="text-stone-400 font-normal">(Optional)</Text>
               </Text>
               <TextInput
                 className="w-full h-14 bg-white rounded-2xl px-4 text-base text-stone-800 border border-stone-200"
@@ -124,7 +201,7 @@ const SignUpScreen = () => {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={form.email}
-                onChangeText={(v) => setForm((p) => ({ ...p, email: v }))}
+                onChangeText={handleEmailChange}
               />
             </View>
 
@@ -139,7 +216,7 @@ const SignUpScreen = () => {
                 placeholderTextColor="#A8A29E"
                 secureTextEntry
                 value={form.password}
-                onChangeText={(v) => setForm((p) => ({ ...p, password: v }))}
+                onChangeText={handlePasswordChange}
               />
             </View>
 
@@ -154,7 +231,7 @@ const SignUpScreen = () => {
                 placeholderTextColor="#A8A29E"
                 secureTextEntry
                 value={form.confirm}
-                onChangeText={(v) => setForm((p) => ({ ...p, password: v }))}
+                onChangeText={handleConfirmChange}
               />
             </View>
 
@@ -179,7 +256,11 @@ const SignUpScreen = () => {
             </View>
 
             {/* Google button */}
-            <TouchableOpacity className="w-full h-14 rounded-full items-center justify-center border border-stone-200 bg-white flex-row gap-2">
+            <TouchableOpacity
+              onPress={handleGoogleSignIn}
+              disabled={loading}
+              className="w-full h-14 rounded-full items-center justify-center border border-stone-200 bg-white flex-row gap-2"
+            >
               <Text className="text-xl">🇬</Text>
               <Text className="text-base font-semibold text-stone-700">
                 Continue with Google

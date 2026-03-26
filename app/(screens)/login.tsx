@@ -1,14 +1,16 @@
+import { signInWithGoogle } from "@/lib/google-auth";
+import { supabase } from "@/lib/supabase";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StatusBar,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 const LoginScreen = () => {
@@ -20,12 +22,50 @@ const LoginScreen = () => {
   const router = useRouter();
 
   // handle login button press
-  const handleLogin = () => {
-    setLoading(true);
-    setTimeout(() => {
+  const handleLogin = async () => {
+    // Basic validation
+    if (!form.identifier || !form.password) {
+      alert("Please enter your email and password");
+      return;
+    }
+
+    setLoading(false);
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: form.identifier,
+        password: form.password,
+      });
+
+      if (error) {
+        alert(error.message);
+        return;
+      }
+
+      if (data.user) {
+        // Navigate to main app
+        router.replace("/(tabs)/home");
+      }
+    } catch (error) {
+      alert("Something went wrong. Please try again.");
+    } finally {
       setLoading(false);
-      router.replace("/(tabs)/home");
-    }, 1000);
+    }
+  };
+
+  // Google Auth for signin
+  const handleGoogleSignIn = async () => {
+    try {
+      setLoading(true);
+      const data = await signInWithGoogle();
+      if (data?.user) {
+        router.replace("/(tabs)/home");
+      }
+    } catch (error) {
+      alert("Google sign in failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -127,7 +167,11 @@ const LoginScreen = () => {
           </View>
 
           {/* Google button */}
-          <TouchableOpacity className="w-full h-14 rounded-full items-center justify-center border border-stone-200 bg-white flex-row gap-2">
+          <TouchableOpacity
+            onPress={handleGoogleSignIn}
+            disabled={loading}
+            className="w-full h-14 rounded-full items-center justify-center border border-stone-200 bg-white flex-row gap-2"
+          >
             <Text className="text-xl">🇬</Text>
             <Text className="text-base font-semibold text-stone-700">
               Continue with Google
