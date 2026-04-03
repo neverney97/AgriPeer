@@ -1,109 +1,81 @@
+import { fetchNotifications, markAllNotificationsRead } from "@/lib/api";
 import { useRouter } from "expo-router";
-import { X } from "lucide-react-native";
-import React, { useState } from "react";
+import { Bell, X } from "lucide-react-native";
+import React, { useEffect, useState } from "react";
 import {
-    FlatList,
-    ScrollView,
-    StatusBar,
-    Text,
-    TouchableOpacity,
-    View,
+  FlatList,
+  ScrollView,
+  StatusBar,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Types
 type Notification = {
   id: string;
-  icon: string;
-  text: string;
-  time: string;
-  read: boolean;
   type: "reply" | "mention" | "expert" | "alert";
+  title: string;
+  body: string;
+  is_read: boolean;
+  created_at: string;
+  actor?: { name: string };
 };
 
-// Data
-const NOTIFS: Notification[] = [
-  {
-    id: "n1",
-    icon: "💬",
-    text: "Dr. Abena replied to your post in Cocoa Farmers",
-    time: "5m ago",
-    read: false,
-    type: "reply",
-  },
-  {
-    id: "n2",
-    icon: "👍",
-    text: "Your tip received 50 upvotes! 🎉",
-    time: "1h ago",
-    read: false,
-    type: "mention",
-  },
-  {
-    id: "n3",
-    icon: "✅",
-    text: "Kofi Mensah (Expert) answered your question about maize blight",
-    time: "3h ago",
-    read: false,
-    type: "expert",
-  },
-  {
-    id: "n4",
-    icon: "📖",
-    text: 'New tutorial in Cassava: "Preventing Mosaic Virus"',
-    time: "1d ago",
-    read: true,
-    type: "alert",
-  },
-  {
-    id: "n5",
-    icon: "🌧",
-    text: "Seasonal alert: Rain expected this week in Volta Region. Protect your crops.",
-    time: "2d ago",
-    read: true,
-    type: "alert",
-  },
-  {
-    id: "n6",
-    icon: "💬",
-    text: "Yaw commented on your post in Maize Farmers",
-    time: "2d ago",
-    read: true,
-    type: "reply",
-  },
-  {
-    id: "n7",
-    icon: "🎓",
-    text: "Your Expert application is under review",
-    time: "3d ago",
-    read: true,
-    type: "expert",
-  },
-  {
-    id: "n8",
-    icon: "🌾",
-    text: "New members joined your Cocoa Farmers barn",
-    time: "4d ago",
-    read: true,
-    type: "alert",
-  },
-];
-
+// Filter bas
 const FILTER_TABS = ["All", "Replies", "Mentions", "Expert Answers"];
 
 // Filter map
-const FILTER_MAP: Record<string, Notification["type"] | null> = {
+const FILTER_MAP: Record<string, string | null> = {
   All: null,
   Replies: "reply",
   Mentions: "mention",
   "Expert Answers": "expert",
 };
 
+// Notification icon map
+const NOTIF_ICONS: Record<string, string> = {
+  reply: "💬",
+  mention: "👍",
+  expert: "✅",
+  alert: "🌾",
+  upvote: "❤️",
+};
+
 export default function NotificationsScreen(): React.JSX.Element {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<string>("All");
-  const [notifs, setNotifs] = useState<Notification[]>(NOTIFS);
+  const [notifs, setNotifs] = useState<Notification[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    loadNotifications();
+  }, []);
+
+  // Load notifications from supabase
+  const loadNotifications = async () => {
+    try {
+      setLoading(true);
+      const data = await fetchNotifications();
+      setNotifs(data ?? []);
+    } catch (error) {
+      console.log("Error loading notifications:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Mark all as read
+  const handleMarkAllRead = async () => {
+    try {
+      await markAllNotificationsRead();
+      setNotifs((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    } catch (error) {
+      console.log("Error marking notifications as read:", error);
+    }
+  };
 
   // Filter notifications by active tab
   const filtered = notifs.filter((n) => {
@@ -111,9 +83,18 @@ export default function NotificationsScreen(): React.JSX.Element {
     return type === null || n.type === type;
   });
 
-  // Mark all as read
-  const markAllRead = () => {
-    setNotifs((prev) => prev.map((n) => ({ ...n, read: true })));
+  // Unread count
+  const unreadCount = notifs.filter((n) => !n.is_read).length;
+
+  // Format time
+  const formatTime = (dateStr: string): string => {
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const mins = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
+    if (mins < 60) return `${mins}m ago`;
+    if (hours < 24) return `${hours}h ago`;
+    return `${days}d ago`;
   };
 
   return (
@@ -121,18 +102,39 @@ export default function NotificationsScreen(): React.JSX.Element {
       <StatusBar barStyle="dark-content" />
 
       {/* ── Header ── */}
-      <View className="flex-row items-center justify-between px-6 py-4 bg-white border-b border-stone-200">
+      <View
+        style={{
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 8,
+          elevation: 4,
+        }}
+        className="flex-row items-center justify-between px-6 py-4 bg-white"
+      >
         <TouchableOpacity
           onPress={() => router.back()}
           className="w-9 h-9 rounded-full bg-stone-100 items-center justify-center"
         >
           <X size={18} color="#57534E" />
         </TouchableOpacity>
-        <Text className="text-base font-bold text-stone-800">
-          Notifications
-        </Text>
-        <TouchableOpacity onPress={markAllRead}>
-          <Text className="text-sm font-semibold text-green-700">
+        <View className="items-center">
+          <Text className="text-base font-bold text-stone-800">
+            {unreadCount > 0 && (
+              <Text className="text-xs text-green-700 font-semibold mt-0.5">
+                {unreadCount} unread
+              </Text>
+            )}
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={handleMarkAllRead}
+          disabled={unreadCount === 0}
+        >
+          <Text
+            className={`text-sm font-semibold ${
+              unreadCount > 0 ? "text-green-700" : "text-stone-300"
+            }`}
+          >
             Mark all read
           </Text>
         </TouchableOpacity>
@@ -142,7 +144,8 @@ export default function NotificationsScreen(): React.JSX.Element {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        className="bg-white border-b border-stone-200 flex-grow-0"
+        className="bg-white flex-grow-0"
+        style={{ borderBottomWidth: 1, borderBottomColor: "#E7E0D5" }}
       >
         <View className="flex-row px-4 gap-2 py-3">
           {FILTER_TABS.map((tab) => (
@@ -154,6 +157,17 @@ export default function NotificationsScreen(): React.JSX.Element {
                   ? "bg-green-800 border-green-800"
                   : "bg-white border-stone-200"
               }`}
+              style={
+                activeTab === tab
+                  ? {
+                      shadowColor: "#2D5A27",
+                      shadowOffset: { width: 0, height: 2 },
+                      shadowOpacity: 0.2,
+                      shadowRadius: 4,
+                      elevation: 2,
+                    }
+                  : {}
+              }
             >
               <Text
                 className={`text-xs font-semibold ${
@@ -168,58 +182,111 @@ export default function NotificationsScreen(): React.JSX.Element {
       </ScrollView>
 
       {/* Notification list */}
-      <FlatList
-        data={filtered}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingBottom: 40 }}
-        showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            className={`flex-row items-center gap-3 px-6 py-4 border-b border-stone-100 ${
-              !item.read ? "bg-green-50" : "bg-white"
-            }`}
-          >
-            {/* Icon */}
+      {loading ? (
+        <View className="px-4 pt-4 gap-3">
+          {[1, 2, 3, 4].map((i) => (
             <View
-              className={`w-11 h-11 rounded-full items-center justify-center flex-shrink-0 ${
-                !item.read ? "bg-green-100" : "bg-stone-100"
-              }`}
+              key={i}
+              className="bg-white rounded-2xl p-4 flex-row gap-3 items-center"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.05,
+                shadowRadius: 6,
+                elevation: 2,
+              }}
             >
-              <Text style={{ fontSize: 20 }}>{item.icon}</Text>
+              <View className="w-11 h-11 rounded-full bg-stone-200 flex-shrink-0" />
+              <View className="flex-1 gap-2">
+                <View className="w-3/4 h-4 rounded-full bg-stone200" />
+                <View className="w-1/2 h-3 rounded-full bg-stone-100" />
+              </View>
             </View>
+          ))}
+        </View>
+      ) : (
+        <FlatList
+          data={filtered}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: 40 }}
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              className={`rounded-2xl overflow-hidden ${
+                !item.is_read ? "bg-green-50" : "bg-white"
+              }`}
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.05,
+                shadowRadius: 6,
+                elevation: 2,
+              }}
+            >
+              {/* Unread indicator bar */}
+              {!item.is_read && <View className="h-0.5 bg-green-500 w-full" />}
 
-            {/* Content */}
-            <View className="flex-1">
-              <Text
-                className={`text-sm leading-relaxed ${
-                  !item.read ? "text-stone-800 font-semibold" : "text-stone-600"
-                }`}
-              >
-                {item.text}
+              <View className="flex-row items-center gap-3 px-4 py-3">
+                {/* Icon */}
+                <View
+                  className={`w-11 h-11 rounded-full items-center justify-center flex-shrink-0 ${
+                    !item.is_read ? "bg-green-100" : "bg-stone-100"
+                  }`}
+                >
+                  <Text style={{ fontSize: 20 }}>
+                    {NOTIF_ICONS[item.type] ?? "🔔"}
+                  </Text>
+                </View>
+
+                {/* Content */}
+                <View className="flex-1">
+                  <Text
+                    className={`text-sm leading-relaxed ${
+                      !item.is_read
+                        ? "text-stone-800 font-semibold"
+                        : "text-stone-600"
+                    }`}
+                  >
+                    {item.body}
+                  </Text>
+                  <Text className="text-xs text-stone-400 mt-1">
+                    {formatTime(item.created_at)}
+                  </Text>
+                </View>
+
+                {/* Unread dot */}
+                {!item.is_read && (
+                  <View className="w-2.5 h-2.5 rounded-full bg-green-700 flex-shrink-0" />
+                )}
+              </View>
+            </TouchableOpacity>
+          )}
+          // Empty state
+          ListEmptyComponent={() => (
+            <View
+              className="items-center bg-white rounded-2xl p-10 mt-4"
+              style={{
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.05,
+                shadowRadius: 6,
+                elevation: 2,
+              }}
+            >
+              <View className="w-16 h-16 rounded-full bg-stone-100 items-center justify-center mb-4">
+                <Bell size={28} color="#A8A29E" />
+              </View>
+              <Text className="text-lg font-bold text-stone-500 mb-1">
+                All caught up!
               </Text>
-              <Text className="text-xs text-stone-400 mt-1">{item.time}</Text>
+              <Text className="text-stone-400 text-center text-sm">
+                Check back after your next post.
+              </Text>
             </View>
-
-            {/* Unread dot */}
-            {!item.read && (
-              <View className="w-2.5 h-2.5 rounded-full bg-green-700 flex-shrink-0" />
-            )}
-          </TouchableOpacity>
-        )}
-        // Empty state
-        ListEmptyComponent={() => (
-          <View className="items-center pt-20 px-8">
-            <Text style={{ fontSize: 52 }}>🔔</Text>
-            <Text className="text-lg font-bold text-stone-500 mt-4 mb-2">
-              All caught up!
-            </Text>
-            <Text className="text-base text-stone-400 text-center">
-              Check back after your next post.
-            </Text>
-          </View>
-        )}
-      />
+          )}
+        />
+      )}
     </View>
   );
 }

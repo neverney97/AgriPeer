@@ -1,6 +1,7 @@
+import { fetchTutorials } from "@/lib/api";
 import { useRouter } from "expo-router";
 import { Search } from "lucide-react-native";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ScrollView,
   StatusBar,
@@ -11,110 +12,56 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// Types
-type Tutorial = {
-  id: string;
-  title: string;
-  subgroup: string;
-  steps: number;
-  readTime: string;
-  verified: boolean;
-  verifiedCount: number;
-  author: string;
-  isFeatured: boolean;
-  emoji: string;
-};
-
-// Data
-const TUTORIALS: Tutorial[] = [
-  {
-    id: "t1",
-    title: "Managing Black Pod Disease in Cocoa Farms",
-    subgroup: "Cocoa",
-    steps: 12,
-    readTime: "15 min",
-    verified: true,
-    verifiedCount: 34,
-    author: "Dr. Mawuenam",
-    isFeatured: true,
-    emoji: "🍫",
-  },
-  {
-    id: "t2",
-    title: "Intercropping Maize and Cowpea for Higher Yield",
-    subgroup: "Maize",
-    steps: 8,
-    readTime: "10 min",
-    verified: true,
-    verifiedCount: 21,
-    author: "Edinam",
-    isFeatured: false,
-    emoji: "🌾",
-  },
-  {
-    id: "t3",
-    title: "Cassava Mosaic Virus: Prevention and Management",
-    subgroup: "Cassava",
-    steps: 10,
-    readTime: "12 min",
-    verified: false,
-    verifiedCount: 5,
-    author: "Senyo",
-    isFeatured: false,
-    emoji: "🍠",
-  },
-  {
-    id: "t4",
-    title: "Preparing Land for the Major Rainy Season",
-    subgroup: "Seasonal",
-    steps: 6,
-    readTime: "8 min",
-    verified: true,
-    verifiedCount: 58,
-    author: "MOFA Extension",
-    isFeatured: false,
-    emoji: "🌦",
-  },
-  {
-    id: "t5",
-    title: "Yam Staking Techniques for Maximum Yield",
-    subgroup: "Yam",
-    steps: 7,
-    readTime: "9 min",
-    verified: true,
-    verifiedCount: 18,
-    author: "Fafa",
-    isFeatured: false,
-    emoji: "🍆",
-  },
-  {
-    id: "t6",
-    title: "Poultry Vaccination Schedule for Broilers",
-    subgroup: "Poultry",
-    steps: 9,
-    readTime: "11 min",
-    verified: true,
-    verifiedCount: 27,
-    author: "Dr. Sena",
-    isFeatured: false,
-    emoji: "🐔",
-  },
-];
-
+// ─── Screen ───────────────────────────────────────────────────────────────────
 const Almanac = () => {
+  const router = useRouter();
   const [search, setSearch] = useState<string>("");
   const [activeFilter, setActiveFilter] = useState<string>("All");
-  const router = useRouter();
+  const [tutorials, setTutorials] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [showSeasonBanner, setShowSeasonBanner] = useState<boolean>(true);
+
+  useEffect(() => {
+    loadTutorials();
+  }, []);
+
+  // ── Load tutorials from Supabase ──
+  const loadTutorials = async () => {
+    try {
+      setLoading(true);
+      const data = await fetchTutorials();
+      setTutorials(data ?? []);
+    } catch (error) {
+      console.log("Error loading tutorials:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ── Get unique filter categories from real data ──
+  const filters = [
+    "All",
+    ...new Set(tutorials.map((t) => t.barn?.name).filter(Boolean)),
+  ];
+
+  // ── Filter tutorials ──
+  const featured = tutorials.find((t) => t.is_featured);
+  const filtered = tutorials.filter((t) => {
+    const matchesFilter =
+      activeFilter === "All" || t.barn?.name === activeFilter;
+    const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase());
+    return matchesFilter && matchesSearch && !t.is_featured;
+  });
 
   return (
     <SafeAreaView className="flex-1 bg-amber-50">
       <StatusBar barStyle="dark-content" />
       <ScrollView
-        showsHorizontalScrollIndicator={false}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
       >
         <View className="px-6 pt-6">
-          {/* Header */}
+          {/* ── Header ── */}
           <Text
             className="text-3xl font-black text-green-950 mb-1"
             style={{ fontFamily: "Georgia" }}
@@ -125,8 +72,17 @@ const Almanac = () => {
             Peer-verified farming tutorials
           </Text>
 
-          {/* Search bar */}
-          <View className="flex-row items-center bg-white rounded-2xl px-4 h-12 border border-stone-200 mb-4">
+          {/* ── Search bar ── */}
+          <View
+            className="flex-row items-center bg-white rounded-2xl px-4 h-12 border border-stone-200 mb-4"
+            style={{
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: 0.05,
+              shadowRadius: 4,
+              elevation: 1,
+            }}
+          >
             <Search size={16} color="#A8A29E" />
             <TextInput
               className="flex-1 ml-2 text-base text-stone-800"
@@ -137,40 +93,56 @@ const Almanac = () => {
             />
           </View>
 
-          {/* Season banner */}
-          <View className="flex-row items-center justify-between bg-yellow-400 rounded-2xl px-4 py-3 mb-4">
-            <Text className="text-sm font-bold text-green-950 flex-1">
-              🌧 Major Rainy Season — Tutorials for now
-            </Text>
-            <TouchableOpacity>
-              <Text className="text-green-950 font-bold text-base">✕</Text>
-            </TouchableOpacity>
-          </View>
+          {/* ── Season banner ── */}
+          {showSeasonBanner && (
+            <View
+              className="flex-row items-center justify-between bg-yellow-400 rounded-2xl px-4 py-3 mb-4"
+              style={{
+                shadowColor: "#C9A63A",
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.2,
+                shadowRadius: 6,
+                elevation: 2,
+              }}
+            >
+              <Text className="text-sm font-bold text-green-950 flex-1">
+                🌧 Major Rainy Season — Tutorials for now
+              </Text>
+              <TouchableOpacity onPress={() => setShowSeasonBanner(false)}>
+                <Text className="text-green-950 font-bold text-base ml-2">
+                  ✕
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
-          {/* Filter chips */}
+          {/* ── Filter chips ── */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             className="mb-6"
           >
             <View className="flex-row gap-2 pr-6">
-              {[
-                "All",
-                "Cocoa",
-                "Maize",
-                "Cassava",
-                "Yam",
-                "Poultry",
-                "Seasonal",
-              ].map((filter) => (
+              {filters.map((filter) => (
                 <TouchableOpacity
                   key={filter}
                   onPress={() => setActiveFilter(filter)}
                   className={`px-4 h-9 rounded-full items-center justify-center border ${
                     activeFilter === filter
-                      ? "bg-green-600 border-green-600"
+                      ? "bg-green-800 border-green-800"
                       : "bg-white border-stone-200"
                   }`}
+                  style={
+                    activeFilter === filter
+                      ? {
+                          shadowColor: "#2D5A27",
+                          shadowOffset: { width: 0, height: 2 },
+                          shadowOpacity: 0.2,
+                          shadowRadius: 4,
+                          elevation: 2,
+                        }
+                      : {}
+                  }
                 >
                   <Text
                     className={`text-sm font-semibold ${
@@ -184,125 +156,180 @@ const Almanac = () => {
             </View>
           </ScrollView>
 
-          {/* Featured Tutorial */}
-          {(() => {
-            const featured = TUTORIALS.find((t) => t.isFeatured);
-            if (!featured) return null;
-            return (
-              <View className="mb-6">
-                <View className="flex-row items-center justify-between mb-3">
-                  <Text className="text-base font-bold text-stone-800">
-                    Featured Tutorial
+          {/* ── Featured tutorial ── */}
+          {!loading && featured && (
+            <View className="mb-6">
+              <View className="flex-row items-center justify-between mb-3">
+                <Text className="text-base font-bold text-stone-800">
+                  Featured Tutorial
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() =>
+                  router.push(`/(details)/tutorial/${featured.id}`)
+                }
+                activeOpacity={0.9}
+                className="w-full h-48 rounded-2xl overflow-hidden bg-green-900 justify-end p-4"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.15,
+                  shadowRadius: 12,
+                  elevation: 4,
+                }}
+              >
+                {/* Background emoji */}
+                <Text
+                  style={{
+                    fontSize: 120,
+                    position: "absolute",
+                    right: -10,
+                    top: -10,
+                    opacity: 0.2,
+                  }}
+                >
+                  {featured.barn?.icon ?? "🌾"}
+                </Text>
+
+                {/* Verified pill */}
+                <View className="self-start bg-white/20 px-3 py-1 rounded-full mb-2">
+                  <Text className="text-white text-xs font-semibold">
+                    ✅ Verified by {featured.verified_count} farmers
                   </Text>
                 </View>
-                <TouchableOpacity
-                  activeOpacity={0.9}
-                  className="w-full h-48 rounded-2xl overflow-hidden bg-green-900 justify-end p-4"
-                  onPress={() => router.push("/(details)/tutorial/t1")}
+
+                {/* Title */}
+                <Text
+                  className="text-white text-xl font-black mb-1"
+                  style={{ fontFamily: "Georgia" }}
                 >
-                  {/* Background emoji */}
-                  <Text
-                    style={{
-                      fontSize: 120,
-                      position: "absolute",
-                      right: -10,
-                      top: -10,
-                      opacity: 0.2,
-                    }}
-                  >
-                    {featured.emoji}
-                  </Text>
+                  {featured.title}
+                </Text>
 
-                  {/* Verified pill */}
-                  <View className="self-start bg-white/20 px-3 py-1 rounded-full mb-2">
-                    <Text className="text-white text-xs font-semibold">
-                      ✅ Verified by {featured.verifiedCount} farmers
-                    </Text>
-                  </View>
+                {/* Meta */}
+                <Text className="text-white/70 text-xs">
+                  {featured.steps?.length ?? 0} steps · {featured.read_time} ·{" "}
+                  {featured.barn?.name}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
-                  {/* Title */}
-                  <Text
-                    className="text-white text-xl font-black mb-1"
-                    style={{ fontFamily: "Georgia" }}
-                  >
-                    {featured.title}
-                  </Text>
-
-                  {/* Meta */}
-                  <Text className="text-white/70 text-xs">
-                    {featured.steps} steps · {featured.readTime} ·{" "}
-                    {featured.subgroup}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            );
-          })()}
-
-          {/* Tutoriaal list */}
+          {/* ── Tutorial list ── */}
           <View>
-            <View className="flex-roww items-center justify-center mb-3">
+            <View className="flex-row items-center justify-between mb-3">
               <Text className="text-base font-bold text-stone-800">
                 All Tutorials
               </Text>
+              {!loading && (
+                <Text className="text-sm text-stone-400">
+                  {filtered.length} tutorials
+                </Text>
+              )}
             </View>
 
-            {/* Filter tutorials by active filter */}
-            {TUTORIALS.filter((t) => {
-              const matchesFilter =
-                activeFilter === "All" || t.subgroup === activeFilter;
-              const matchesSearch = t.title
-                .toLowerCase()
-                .includes(search.toLowerCase());
-              return matchesFilter && matchesSearch && !t.isFeatured;
-            }).map((tutorial) => (
-              <TouchableOpacity
-                key={tutorial.id}
-                onPress={() =>
-                  router.push("/(details)/tutorial/${tutorial.id}")
-                }
-                activeOpacity={0.88}
-                className="flex-row bg-white rounded-2xl mb-3 overflow-hidden border border-stone-100"
-              >
-                {/* Thumbnail */}
-                <View className="w-24 bg-green-900 items-center justify-center">
-                  <Text style={{ fontSize: 40 }}>{tutorial.emoji}</Text>
-                </View>
-
-                {/* Info */}
-                <View className="flex-1 p-3 justify-between">
-                  <Text
-                    className="text-base font-semibold text-stone-800 leading-snug"
-                    numberOfLines={2}
-                  >
-                    {tutorial.title}
-                  </Text>
-                  <Text className="text-xs text-stone-400 mt-1">
-                    {tutorial.subgroup} · {tutorial.steps} steps ·{" "}
-                    {tutorial.readTime}
-                  </Text>
-
-                  {/* Verified / Pending badge + bookmark */}
-                  <View className="flex-row items-center justify-between mt-2">
-                    {tutorial.verified ? (
-                      <View className="bg-green-50 px-2 py-0.5 rounded-full">
-                        <Text className="text-xs text-green-700 font-semibold">
-                          ✅ Verified
-                        </Text>
-                      </View>
-                    ) : (
-                      <View className="bg-stone-100 px-2 py-0.5 rounded-full">
-                        <Text className="text-xs text-stone-400 font-semibold">
-                          ⏳ Awaiting
-                        </Text>
-                      </View>
-                    )}
-                    <TouchableOpacity>
-                      <Text style={{ fontSize: 16 }}>🔖</Text>
-                    </TouchableOpacity>
+            {loading ? (
+              // ── Skeleton loaders ──
+              [1, 2, 3].map((i) => (
+                <View
+                  key={i}
+                  className="flex-row bg-white rounded-2xl mb-3 overflow-hidden border border-stone-100"
+                  style={{
+                    shadowColor: "#000",
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.05,
+                    shadowRadius: 6,
+                    elevation: 2,
+                  }}
+                >
+                  <View className="w-24 h-24 bg-stone-200" />
+                  <View className="flex-1 p-3 gap-2">
+                    <View className="w-3/4 h-4 rounded-full bg-stone-200" />
+                    <View className="w-1/2 h-3 rounded-full bg-stone-100" />
+                    <View className="w-1/4 h-3 rounded-full bg-stone-100" />
                   </View>
                 </View>
-              </TouchableOpacity>
-            ))}
+              ))
+            ) : filtered.length > 0 ? (
+              filtered.map((tutorial) => (
+                <TouchableOpacity
+                  key={tutorial.id}
+                  onPress={() =>
+                    router.push(`/(details)/tutorial/${tutorial.id}`)
+                  }
+                  activeOpacity={0.88}
+                  className="flex-row bg-white rounded-2xl mb-3 overflow-hidden border border-stone-100"
+                  style={{
+                    shadowColor: "#000",
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.06,
+                    shadowRadius: 8,
+                    elevation: 2,
+                  }}
+                >
+                  {/* Thumbnail */}
+                  <View className="w-24 h-24 bg-green-900 items-center justify-center">
+                    <Text style={{ fontSize: 40 }}>
+                      {tutorial.barn?.icon ?? "🌾"}
+                    </Text>
+                  </View>
+
+                  {/* Info */}
+                  <View className="flex-1 p-3 justify-between">
+                    <Text
+                      className="text-base font-semibold text-stone-800 leading-snug"
+                      numberOfLines={2}
+                    >
+                      {tutorial.title}
+                    </Text>
+                    <Text className="text-xs text-stone-400 mt-1">
+                      {tutorial.barn?.name} · {tutorial.steps?.length ?? 0}{" "}
+                      steps · {tutorial.read_time}
+                    </Text>
+                    <View className="flex-row items-center justify-between mt-2">
+                      {tutorial.is_verified ? (
+                        <View className="bg-green-50 px-2 py-0.5 rounded-full border border-green-200">
+                          <Text className="text-xs text-green-700 font-semibold">
+                            ✅ Verified
+                          </Text>
+                        </View>
+                      ) : (
+                        <View className="bg-stone-100 px-2 py-0.5 rounded-full">
+                          <Text className="text-xs text-stone-400 font-semibold">
+                            ⏳ Awaiting
+                          </Text>
+                        </View>
+                      )}
+                      <TouchableOpacity>
+                        <Text style={{ fontSize: 16 }}>🔖</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))
+            ) : (
+              // ── Empty state ──
+              <View
+                className="bg-white rounded-2xl p-10 items-center"
+                style={{
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.05,
+                  shadowRadius: 6,
+                  elevation: 2,
+                }}
+              >
+                <Text style={{ fontSize: 48 }}>📖</Text>
+                <Text className="text-lg font-bold text-stone-500 mt-4 mb-1">
+                  No tutorials yet
+                </Text>
+                <Text className="text-sm text-stone-400 text-center">
+                  {search
+                    ? `No results for "${search}"`
+                    : "Be the first to share your farming knowledge!"}
+                </Text>
+              </View>
+            )}
           </View>
         </View>
       </ScrollView>

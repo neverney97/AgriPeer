@@ -1,4 +1,10 @@
-import { fetchMyBarns, fetchPosts } from "@/lib/api";
+import {
+  checkVote,
+  fetchMyBarns,
+  fetchPosts,
+  removeUpvote,
+  upvotePost,
+} from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useRouter } from "expo-router";
 import {
@@ -35,6 +41,28 @@ type Post = {
 // Post Card
 const PostCard = ({ post, onPress }: { post: Post; onPress: () => void }) => {
   const router = useRouter();
+  const [voted, setVoted] = useState<boolean>(false);
+  const [voteCount, setVoteCount] = useState<number>(post.upvotes);
+
+  useEffect(() => {
+    checkVote(post.id).then(setVoted);
+  }, [post.id]);
+
+  const handleVote = async () => {
+    try {
+      if (voted) {
+        await removeUpvote(post.id);
+        setVoted(false);
+        setVoteCount((c) => c - 1);
+      } else {
+        await upvotePost(post.id);
+        setVoted(true);
+        setVoteCount((c) => c + 1);
+      }
+    } catch (error) {
+      console.log("Error toggling vote:", error);
+    }
+  };
   // Post type config
   const POST_TYPE_CONFIG = {
     troubleshoot: {
@@ -115,10 +143,21 @@ const PostCard = ({ post, onPress }: { post: Post; onPress: () => void }) => {
 
       {/* Footer */}
       <View className="flex-row items-center border-t border-stone-100 pt-3 gap-1">
-        <TouchableOpacity className="flex-1 items-center">
-          <Heart size={18} color="#A8A29E" />
-          <Text className="text-xs text-stone-400 font-medium">
-            {post.upvotes}
+        <TouchableOpacity
+          onPress={handleVote}
+          className="flex-1 items-center flex-row justify-center gap-1"
+        >
+          <Heart
+            size={18}
+            color={voted ? "#E11D48" : "#A8A29E"}
+            fill={voted ? "#E11D48" : "none"}
+          />
+          <Text
+            className={`text-xs font-medium ${
+              voted ? "text-red-500" : "text-stone-400"
+            }`}
+          >
+            {voteCount}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity className="flex-1 items-center">

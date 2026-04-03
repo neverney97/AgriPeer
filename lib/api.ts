@@ -280,3 +280,118 @@ export async function markAllNotificationsRead() {
 
   if (error) throw error;
 }
+
+//  Check if current user has voted on a post
+export async function checkVote(postId: string): Promise<boolean> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+
+  const { data } = await supabase
+    .from("votes")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("post_id", postId)
+    .single();
+
+  return !!data;
+}
+
+// Tutorials
+// Fetch all tutorials with barn info and author
+export async function fetchTutorials(barnId?: string) {
+  let query = supabase
+    .from("tutorials")
+    .select(
+      `
+        *,
+        author:profiles(id, name, is_verified),
+        barn:barns(id, name, icon),
+        steps:tutorial_steps(id)
+      `,
+    )
+    .order("created_at", { ascending: false });
+
+  if (barnId) query = query.eq("barn_id", barnId);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return data;
+}
+
+// Fetch a single tutorial with all steps
+export async function fetchTutorialById(tutorialId: string) {
+  const { data, error } = await supabase
+    .from("tutorials")
+    .select(
+      `
+      *,
+      author:profiles(id, name, is_verified),
+      barn:barns(id, name, icon),
+      steps:tutorial_steps(*)
+    `,
+    )
+    .eq("id", tutorialId)
+    .order("step_number", { foreignTable: "tutorial_steps" })
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+// Create a tutorial
+export async function createTutorial(tutorial: {
+  barn_id: string;
+  title: string;
+  summary?: string;
+  season: string;
+  read_time?: string;
+}) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  const { data, error } = await supabase
+    .from("tutorials")
+    .insert({ ...tutorial, user_id: user.id })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+// Add a step to a tutorial
+export async function addTutorialStep(step: {
+  tutorial_id: string;
+  step_number: number;
+  title: string;
+  content: string;
+  image_url?: string;
+}) {
+  const { data, error } = await supabase
+    .from("tutorial_steps")
+    .insert(step)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+// Verify a tutorial (increment verified count)
+export async function verifyTutorial(tutorialId: string) {
+  const { data, error } = await supabase
+    .from("tutorials")
+    .update({
+      verified_count: supabase.rpc("increment", { row_id: tutorialId }),
+    })
+    .eq("id", tutorialId)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
