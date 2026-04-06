@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
     // Tells Claude to reply with only the category key — no extra words
     const message = await anthropic.messages.create({
       model: "claude-sonnet-4-20250514",
-      max-tokens: 100,
+      max_tokens: 100,
       messages: [
         {
           role: "user",

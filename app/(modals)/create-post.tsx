@@ -1,12 +1,6 @@
-import { createPost, fetchBarns } from "@/lib/api";
+import { createPost, fetchBarns, suggestPostType } from "@/lib/api";
 import { useRouter } from "expo-router";
-import {
-  Camera,
-  Images,
-  MapPin,
-  Mic,
-  X
-} from "lucide-react-native";
+import { Camera, Images, MapPin, Mic, X } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -67,10 +61,29 @@ export default function CreatePostScreen(): React.JSX.Element {
   const [barns, setBarns] = useState<any[]>([]);
   const [selectedBarn, setSelectedBarn] = useState<any>(null);
   const [showBarnPicker, setShowBarnPicker] = useState<boolean>(false);
+  const [suggesting, setSuggesting] = useState<boolean>(false);
 
   const selectedType =
     POST_TYPES.find((t) => t.key === postType) ?? POST_TYPES[0];
   const canPost = content.trim().length > 0 && selectedBarn && !loading;
+
+  useEffect(() => {
+    if (content.trim().length < 20) return;
+
+    const timer = setTimeout(async () => {
+      try {
+        setSuggesting(true);
+        const suggested = await suggestPostType(content);
+        setPostType(suggested);
+      } catch (error) {
+        console.log("Error suggesting post type:", error);
+      } finally {
+        setSuggesting(false);
+      }
+    }, 1500); // Wait 1.5s after user stops typing
+
+    return () => clearTimeout(timer);
+  }, [content]);
 
   useEffect(() => {
     loadBarns();
@@ -108,7 +121,7 @@ export default function CreatePostScreen(): React.JSX.Element {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      className="flex-1 bg-amber-100"
+      className="flex-1 bg-amber-50"
     >
       <StatusBar barStyle="dark-content" />
 
@@ -317,6 +330,30 @@ export default function CreatePostScreen(): React.JSX.Element {
               </TouchableOpacity>
             ))}
           </View>
+
+          {/* ── AI suggestion indicator ── */}
+          {suggesting ? (
+            <View className="flex-row items-center gap-2 mt-3 pt-3 border-t border-stone-100">
+              <Text style={{ fontSize: 14 }}>🤖</Text>
+              <Text className="text-xs text-stone-400 font-medium">
+                AI is analysing your post...
+              </Text>
+            </View>
+          ) : content.trim().length >= 20 ? (
+            <View className="flex-row items-center gap-2 mt-3 pt-3 border-t border-stone-100">
+              <Text style={{ fontSize: 14 }}>✨</Text>
+              <Text className="text-xs text-green-700 font-medium">
+                Post type auto-suggested by AI
+              </Text>
+            </View>
+          ) : (
+            <View className="flex-row items-center gap-2 mt-3 pt-3 border-t border-stone-100">
+              <Text style={{ fontSize: 14 }}>💡</Text>
+              <Text className="text-xs text-stone-300 font-medium">
+                AI will suggest a post type as you type
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* ── Content card ── */}

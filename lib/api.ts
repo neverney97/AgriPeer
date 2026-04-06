@@ -395,3 +395,13 @@ export async function verifyTutorial(tutorialId: string) {
   if (error) throw error;
   return data;
 }
+
+// Suggest post type using Claude AI
+export async function suggestPostType(content: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('suggest-post-type', {
+    body: { content },
+  });
+
+  if (error) throw error;
+  return data.type ?? 'question';
+}
